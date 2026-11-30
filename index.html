@@ -388,7 +388,7 @@ let S = { phase:"dump", thoughts:[], flow:"", groups:[], pkg:null, burned:0, seq
 const liveHash = location.hash.match(/^#demo-(live|replay)(?:-(\d+))?$/);
 const LIVE = liveHash ? (liveHash[2] || "1") : null; // #demo-live, #demo-live-2: 녹화 때만 실제 삐쿡 대답
 const REPLAY = !!liveHash && liveHash[1] === "replay"; // #demo-replay-2: 실제로 받았던 대답을 다시 재생 (API 안 부름)
-const LEDGER_DEMO = location.hash === "#demo-ledger"; // 단골 장부 소개 릴스용 (가짜 기록, 저장 안 함)
+const LEDGER_DEMO = location.hash === "#demo-ledger" || location.hash === "#demo-winter"; // 단골 장부 릴스용 (가짜 기록, 저장 안 함). #demo-winter는 겨울 식당 릴스용 주문
 const DEMO = location.hash === "#demo" || !!LIVE || LEDGER_DEMO;
 if (!DEMO) { try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {} }
 const save = () => { if (DEMO) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
@@ -1402,24 +1402,29 @@ function seedDemoBook(){
 async function pickKind(kind){
   const b = $("kinds").querySelector(`[data-kind="${kind}"]`); press(b); b.click(); await wait(450);
 }
+// 주문 내용과 삐쿡 대답 (대답은 실제 API에서 받은 문장을 그대로 재생)
+const LEDGER_ORDERS = {
+  "#demo-ledger": { junk:"내일 회의 너무 걱정돼", extra:[["good", "오늘 노을이 예뻤다"], ["spark", "주말에 스티커 만들어 보기"]], reply: LEDGER_DEMO_REPLY },
+  "#demo-winter": { junk:"올해 벌써 다 갔네", extra:[["good", "그래도 많이 걸어왔다"]], reply: "올해도 어느새 많이 지나갔네요, 삐약! 🐥 남은 시간도 천천히 따뜻하게 보내면 좋겠어요." }
+};
 async function runLedgerDemo(){
+  const O = LEDGER_ORDERS[location.hash] || LEDGER_ORDERS["#demo-ledger"];
   seedDemoBook();
-  say(HW ? "해피 할로윈! 생각 종류를 골라 주문해 보세요." : "어서 오세요! 생각 종류를 골라 주문해 보세요.");
+  say(HW ? "해피 할로윈! 생각 종류를 골라 주문해 보세요." : WIN ? "눈 오는 날이에요! 생각 종류를 골라 주문해 보세요." : "어서 오세요! 생각 종류를 골라 주문해 보세요.");
   await wait(1300);
-  await typeIn("내일 회의 너무 걱정돼"); await wait(300);
-  await pickKind("good"); await typeIn("오늘 노을이 예뻤다"); await wait(600);
-  await pickKind("spark"); await typeIn("주말에 스티커 만들어 보기"); await wait(600);
+  await typeIn(O.junk); await wait(300);
+  for (const [kind, text] of O.extra){ await pickKind(kind); await typeIn(text); await wait(600); }
   await pickKind("junk");
   const sb = $("sortBtn"); into(sb); await wait(500); press(sb); SFX.order(); await wait(300);
   S.thoughts = S.thoughts.filter(isJunk); startPlating(); finishPlating(true);
   scrollTo({ top:0, behavior: reduce ? "auto" : "smooth" });
-  say("좋은 생각·번뜩 생각은 장부에 적어 뒀어요. 잡생각은 태워 드릴게요!"); await wait(1700);
+  say(O.extra.some(([k]) => k === "spark") ? "좋은 생각·번뜩 생각은 장부에 적어 뒀어요. 잡생각은 태워 드릴게요!" : "좋은 생각은 장부에 적어 뒀어요. 잡생각은 태워 드릴게요!"); await wait(1700);
   const sec = secOf("내 생각"); into(sec); await wait(500);
   press(btnIn(sec, "쓰레기")); await wait(250);
   await decide(S.groups[0], false); await wait(600);
   scrollTo({ top:0, behavior: reduce ? "auto" : "smooth" });
   thinking = true; say("삐쿡이 요리 중… 🍳"); await wait(2000);
-  thinking = false; say(LEDGER_DEMO_REPLY); bookChef(LEDGER_DEMO_REPLY);
+  thinking = false; say(O.reply); bookChef(O.reply);
   while ($("talk").classList.contains("typing")) await wait(100);
   await wait(900);
   const bb = $("bookBtn"); press(bb); await wait(250);
@@ -1431,7 +1436,7 @@ async function runLedgerDemo(){
   const card = $("dayCard"); card.classList.add("open"); into(card);
   while ($("talk").classList.contains("typing")) await wait(100);
   await wait(3000);
-  document.body.dataset.demoReply = LEDGER_DEMO_REPLY; document.body.dataset.demoDone = "1";
+  document.body.dataset.demoReply = O.reply; document.body.dataset.demoDone = "1";
 }
 render();
 if (DEMO) setupDemo();
