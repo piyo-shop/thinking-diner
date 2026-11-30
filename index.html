@@ -565,6 +565,31 @@ const HW = (() => {
 })();
 if (HW){ document.documentElement.dataset.season = "halloween";
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = "#4b2c7a"; }
+
+/* ---------- 겨울 시즌: 한국 시간 12/1~2/28 자동, ?season=winter 미리보기, ?season=off 끔 ---------- */
+const WINTER = (() => { const q = location.search; if (/[?&]season=winter/.test(q)) return true; if (/[?&]season=off/.test(q)) return false;
+  const m = new Date(Date.now() + 9*3600e3).getUTCMonth(); return m === 11 || m === 0 || m === 1; })();
+const WEAR = { kind:"hat", main:"#3f9a5c", stripe:"#36834e", dark:"#265c37", band:"#ffffff", scarf:"#3f9a5c", scarf2:"#2c6e41" };   // 12월 대문과 같은 겨울옷 색
+function winterWear(put, x, y, { flip = false, head = true } = {}){
+  const P = (i, yy, c) => put(x + (flip ? 15 - i : i), yy, c), Wr = WEAR;
+  const COL = { W:"#ffffff", w:"#dce2ee", D:Wr.dark, H:Wr.main, s:Wr.stripe, B:Wr.band, M:Wr.main };
+  const rows = Wr.kind === "hat"
+    ? [[-2, ".......WW......."], [-1, "......WWWw......"], [0, "....DHHHHHHD...."], [1, "...DHsHsHsHsD..."], [2, "..DHsHsHsHsHsD.."], [3, "..DHHHHHHHHHHD.."], [4, ".DBBBBBBBBBBBBD."]]
+    : [[2, ".....DDDDDD....."], [3, "...D........D..."], [4, "..D..........D.."], [5, "DD............DD"], [6, "MM............MM"], [7, "MM............MM"], [8, "DD............DD"]];
+  if (head) rows.forEach(([dy, r]) => { for (let i = 0; i < 16; i++){ const c = r[i]; if (c !== ".") P(i, y + dy, COL[c]); } });
+  for (let i = 2; i < 14; i++) P(i, y + 10, i % 2 ? Wr.scarf2 : Wr.scarf);                 // 목도리
+  P(11, y + 11, Wr.scarf); P(12, y + 11, Wr.scarf2); P(11, y + 12, Wr.scarf2); P(12, y + 12, Wr.scarf);
+}
+const FLAKES = Array.from({ length: 9 }, (_, k) => [((k * 37) % 97) / 97, ((k * 53) % 89) / 89, 0.6 + (k % 3) * 0.25]);
+function snowWindow(px, x, y, w, h, t, { frame = "#6b4423", glass = "#cfe4f6", frost = false } = {}){
+  px(x, y, w, h, frame); px(x + 2, y + 2, w - 4, h - 4, glass);
+  const T = reduce ? 0 : t;
+  FLAKES.forEach(([fx, fy, sp]) => { const yy = y + 2 + ((fy * (h - 6) + T * 7 * sp) % (h - 6)), xx = x + 3 + ((fx * (w - 7) + Math.sin(T * 1.3 + fx * 9) * 1.5 + (w - 7)) % (w - 7)); px(xx, yy, 1, 1, "#ffffff"); });
+  px(x + 2, y + h - 4, w - 4, 2, "#ffffff"); px(x + Math.floor(w/2) - 1, y + 2, 2, h - 4, frame);   // 쌓인 눈, 창살
+  if (frost){ for (const [cx, cy, sx, sy] of [[x + 2, y + 2, 1, 1], [x + w - 3, y + 2, -1, 1], [x + 2, y + h - 5, 1, -1], [x + w - 3, y + h - 5, -1, -1]])
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4 - i; j++) px(cx + sx * i, cy + sy * j, 1, 1, (i + j) % 2 ? "rgba(255,255,255,.85)" : "rgba(220,240,255,.9)"); }
+}
+const WIN = WINTER && !HW;
 const cv = $("cv"), g = cv.getContext("2d");
 g.imageSmoothingEnabled = false;
 const W = 200, H = 96, FLOOR = 78;
@@ -598,6 +623,7 @@ function drawChef(x,y,{walk=0,blink=false,flip=false}={}){
       px(x+dx, y+ry, 1, 1, PAL[c]);
     }
   });
+  if (WIN) winterWear((xx, yy, c) => px(xx, yy, 1, 1, c), x, y, { flip });
   if (HW){ // pumpkin-soup chef toque
     px(x+3,y+1,10,1,"#ff8a1f");
     px(x+3,y-3,10,4,"#ffffff"); px(x+12,y-3,1,4,"#d9dbe8");
@@ -632,6 +658,12 @@ function drawBG(t){
   px(168,62,17,15,"#2a1410"); px(170,60,13,2,"#2a1410"); px(172,58,9,2,"#2a1410");
   px(165,76,23,2,"#6e2c1d");
   if (HW) drawHalloween(t);
+  if (WIN) drawWinterDiner(t);
+}
+function drawWinterDiner(t){
+  snowWindow(px, 62, 8, 22, 22, t);                                   // 창밖 눈
+  // 화덕 옆 장작 더미
+  [[138, 72], [146, 72], [142, 67]].forEach(([x, y]) => { px(x, y, 8, 5, "#8a5530"); px(x, y, 8, 1, "#a8703f"); px(x + 6, y, 2, 5, "#e2b77a"); px(x + 7, y + 2, 1, 1, "#a8703f"); });
 }
 function jack(x,y){
   px(x+4,y,2,2,"#3d7a28"); px(x+1,y+2,8,6,"#f28c28"); px(x,y+3,10,4,"#f28c28");
